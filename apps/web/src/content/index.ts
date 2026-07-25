@@ -1,10 +1,12 @@
 import type { Pillar } from "@/types";
 export { BLOG_POSTS, getBlogPost } from "./blog";
 import { aiAgentsProjects } from "./projects/ai-agents";
+import { aiBackendProjects } from "./projects/ai-backend";
 import { aiProjects } from "./projects/ai";
 import { dsaProjects } from "./projects/dsa";
 import { systemDesignProjects } from "./projects/system-design";
 import { aiAgentsRoadmap } from "./roadmaps/ai-agents";
+import { aiBackendRoadmap } from "./roadmaps/ai-backend";
 import { aiRoadmap } from "./roadmaps/ai";
 import { crewaiRoadmap } from "./roadmaps/crewai";
 import { dsaRoadmap } from "./roadmaps/dsa";
@@ -13,6 +15,7 @@ import { systemDesignRoadmap } from "./roadmaps/system-design";
 import type { ProjectSpec, Roadmap, RoadmapNode } from "./types";
 
 export const ROADMAPS: Record<Pillar, Roadmap> = {
+  ai_backend: aiBackendRoadmap,
   system_design: systemDesignRoadmap,
   ai: aiRoadmap,
   dsa: dsaRoadmap,
@@ -22,6 +25,7 @@ export const ROADMAPS: Record<Pillar, Roadmap> = {
 };
 
 export const PROJECTS: ProjectSpec[] = [
+  ...aiBackendProjects,
   ...systemDesignProjects,
   ...aiProjects,
   ...dsaProjects,
@@ -29,6 +33,7 @@ export const PROJECTS: ProjectSpec[] = [
 ];
 
 export const PILLAR_LABELS: Record<Pillar, string> = {
+  ai_backend: "AI Backend Engineer",
   system_design: "System Design",
   ai: "AI",
   dsa: "DSA",
@@ -39,6 +44,7 @@ export const PILLAR_LABELS: Record<Pillar, string> = {
 
 /** URL segment ↔ pillar mapping (pillar enum uses underscores). */
 export const PILLAR_SLUGS: Record<string, Pillar> = {
+  "ai-backend": "ai_backend",
   "system-design": "system_design",
   ai: "ai",
   dsa: "dsa",

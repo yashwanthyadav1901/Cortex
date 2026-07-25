@@ -12,6 +12,7 @@ const PILLAR_ICONS: Record<Pillar, string> = {
   ai_agents: "🕵️",
   langgraph: "🕸️",
   crewai: "⛵",
+  ai_backend: "⚙️",
 };
 
 export default function RoadmapIndex() {

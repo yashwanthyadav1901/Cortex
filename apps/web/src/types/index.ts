@@ -4,7 +4,8 @@ export type Pillar =
   | "dsa"
   | "ai_agents"
   | "langgraph"
-  | "crewai";
+  | "crewai"
+  | "ai_backend";
 export type TopicStatus = "not_started" | "in_progress" | "done";
 export type Difficulty = "easy" | "medium" | "hard";
 export type ProjectStatus = "suggested" | "in_progress" | "done";
