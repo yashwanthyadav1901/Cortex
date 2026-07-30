@@ -17,4 +17,7 @@ export interface TodoDraft {
   priority: TodoPriority;
   due_date: string | null;
   category: string | null;
+  // 12 Week Year integration (optional → backward compatible)
+  goal_id?: string | null;
+  focus_date?: string | null; // set to today's date to flag as the MIT
 }

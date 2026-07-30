@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { localDateStr } from "@/lib/dates";
 import { PRIORITY_DOT, type TodoDraft } from "@/lib/todoUi";
-import type { Todo, TodoPriority } from "@/types";
+import type { Goal, Todo, TodoPriority } from "@/types";
 
 const PRIORITIES: TodoPriority[] = ["low", "medium", "high"];
 
@@ -24,11 +24,13 @@ const chip = (active: boolean) =>
 export default function TodoSheet({
   mode,
   initial,
+  goals = [],
   onSubmit,
   onClose,
 }: {
   mode: "add" | "edit";
   initial?: Todo | null;
+  goals?: Goal[];
   onSubmit: (draft: TodoDraft) => void | Promise<void>;
   onClose: () => void;
 }) {
@@ -39,6 +41,8 @@ export default function TodoSheet({
   );
   const [dueDate, setDueDate] = useState(initial?.due_date ?? "");
   const [category, setCategory] = useState(initial?.category ?? "");
+  const [goalId, setGoalId] = useState(initial?.goal_id ?? "");
+  const [isMit, setIsMit] = useState(initial?.focus_date === localDateStr());
 
   // Drive the slide-in: mount with the panel offscreen, then flip on next frame.
   const [show, setShow] = useState(false);
@@ -70,6 +74,13 @@ export default function TodoSheet({
       priority,
       due_date: dueDate || null,
       category: category.trim() || null,
+      goal_id: goalId || null,
+      // Preserve an existing focus_date on other days; only today is toggled here.
+      focus_date: isMit
+        ? localDateStr()
+        : initial?.focus_date === localDateStr()
+          ? null
+          : (initial?.focus_date ?? null),
     });
     close();
   }
@@ -164,6 +175,33 @@ export default function TodoSheet({
           placeholder="Category (optional)"
           className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
         />
+
+        {goals.length > 0 && (
+          <div className="space-y-2">
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-zinc-400">12-week goal</p>
+              <select
+                value={goalId}
+                onChange={(e) => setGoalId(e.target.value)}
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                <option value="">No goal</option>
+                {goals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsMit((v) => !v)}
+              className={`flex items-center gap-1.5 ${chip(isMit)}`}
+            >
+              ⭐ Today&apos;s MIT
+            </button>
+          </div>
+        )}
 
         <div className="flex gap-2 pt-1">
           <button
