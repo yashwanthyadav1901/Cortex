@@ -66,6 +66,8 @@ export interface Todo {
   priority: TodoPriority;
   due_date: string | null;
   category: string | null;
+  goal_id: string | null; // 12WY: optional link to a goal
+  focus_date: string | null; // 12WY: the day this is a top priority / MIT
   position: number;
   completed_at: string | null;
   created_at: string;
@@ -208,5 +210,96 @@ export interface ChallengeStatus {
   elapsed_days: number;
   start_date: string;
   days: ChallengeGridDay[];
+}
+
+// ---- 12 Week Year ----
+
+export type CycleStatus = "active" | "completed" | "abandoned";
+export type GoalStatus = "on_track" | "at_risk" | "done" | "missed";
+export type LeadActionKind = "freeform" | "topic" | "project";
+
+export interface Cycle {
+  id: string;
+  identity_statement: string | null;
+  vision: string | null;
+  start_date: string; // YYYY-MM-DD
+  end_date: string; // computed: start + 84d
+  status: CycleStatus;
+  review_reflection: string | null;
+  overall_lessons: string | null;
+  became_identity: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Goal {
+  id: string;
+  cycle_id: string;
+  title: string;
+  why_it_matters: string | null;
+  success_looks_like: string | null;
+  deadline: string | null; // YYYY-MM-DD
+  status: GoalStatus;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LeadAction {
+  id: string;
+  week_id: string;
+  goal_id: string | null;
+  kind: LeadActionKind;
+  title: string;
+  done: boolean; // manual flag (freeform only)
+  target_slug: string | null; // roadmap topic slug OR content project slug
+  target_title: string | null; // resolved project title (match key)
+  position: number;
+  created_at: string;
+  updated_at: string;
+  is_done: boolean; // derived: freeform→done, topic/project→live progress
+}
+
+export interface Week {
+  id: string;
+  cycle_id: string;
+  week_number: number; // 1..12
+  objectives: string | null;
+  what_worked: string | null;
+  to_improve: string | null;
+  biggest_lesson: string | null;
+  created_at: string;
+  updated_at: string;
+  lead_actions: LeadAction[];
+  completed: number; // derived
+  planned: number; // derived
+  score: number | null; // derived 0..1, null when planned=0
+  on_track: boolean; // derived score >= 0.85
+}
+
+export interface DailyEntry {
+  id: string;
+  cycle_id: string;
+  entry_date: string; // YYYY-MM-DD
+  why_today_matters: string | null;
+  win_if: string | null;
+  obstacles_expected: string | null;
+  wins: string | null;
+  what_slowed_me: string | null;
+  improve_tomorrow: string | null;
+  created_at: string;
+  updated_at: string;
+  mit_total: number; // derived
+  mit_completed: number; // derived
+  mit_done: boolean; // derived
+}
+
+export interface CurrentCycle {
+  cycle: Cycle | null;
+  current_week: Week | null;
+  current_week_number: number | null;
+  days_elapsed: number | null;
+  goals: Goal[];
+  today: DailyEntry | null;
 }
 

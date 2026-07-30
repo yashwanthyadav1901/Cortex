@@ -1,12 +1,15 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field, model_validator
 
 from app.models import (
     ActivityType,
+    CycleStatus,
     Difficulty,
+    GoalStatus,
+    LeadActionKind,
     Pillar,
     ProblemStatus,
     ProjectStatus,
@@ -163,6 +166,8 @@ class TodoCreate(BaseModel):
     priority: TodoPriority = TodoPriority.medium
     due_date: date | None = None
     category: str | None = None
+    goal_id: uuid.UUID | None = None
+    focus_date: date | None = None
 
 
 class TodoUpdate(BaseModel):
@@ -172,6 +177,8 @@ class TodoUpdate(BaseModel):
     priority: TodoPriority | None = None
     due_date: date | None = None
     category: str | None = None
+    goal_id: uuid.UUID | None = None
+    focus_date: date | None = None
 
 
 class TodoOut(_OrmModel):
@@ -182,6 +189,8 @@ class TodoOut(_OrmModel):
     priority: TodoPriority
     due_date: date | None
     category: str | None
+    goal_id: uuid.UUID | None
+    focus_date: date | None
     position: int
     completed_at: datetime | None
     created_at: datetime
@@ -398,3 +407,185 @@ class ChallengeStatusOut(BaseModel):
     elapsed_days: int
     start_date: date
     days: list[ChallengeGridDay]
+
+
+# ---- 12 Week Year ----
+
+# Cycle
+
+class CycleCreate(BaseModel):
+    identity_statement: str | None = None
+    vision: str | None = None
+    start_date: date | None = None  # defaults to local_today() server-side
+    status: CycleStatus = CycleStatus.active
+
+
+class CycleUpdate(BaseModel):
+    identity_statement: str | None = None
+    vision: str | None = None
+    start_date: date | None = None
+    status: CycleStatus | None = None
+    review_reflection: str | None = None
+    overall_lessons: str | None = None
+    became_identity: bool | None = None
+
+
+class CycleOut(_OrmModel):
+    id: uuid.UUID
+    identity_statement: str | None
+    vision: str | None
+    start_date: date
+    status: CycleStatus
+    review_reflection: str | None
+    overall_lessons: str | None
+    became_identity: bool
+    created_at: datetime
+    updated_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def end_date(self) -> date:
+        return self.start_date + timedelta(days=84)
+
+
+# Goal
+
+class GoalCreate(BaseModel):
+    title: str
+    why_it_matters: str | None = None
+    success_looks_like: str | None = None
+    deadline: date | None = None
+    status: GoalStatus = GoalStatus.on_track
+
+
+class GoalUpdate(BaseModel):
+    title: str | None = None
+    why_it_matters: str | None = None
+    success_looks_like: str | None = None
+    deadline: date | None = None
+    status: GoalStatus | None = None
+    position: int | None = None
+
+
+class GoalOut(_OrmModel):
+    id: uuid.UUID
+    cycle_id: uuid.UUID
+    title: str
+    why_it_matters: str | None
+    success_looks_like: str | None
+    deadline: date | None
+    status: GoalStatus
+    position: int
+    created_at: datetime
+    updated_at: datetime
+
+
+# Lead action
+
+class LeadActionCreate(BaseModel):
+    kind: LeadActionKind = LeadActionKind.freeform
+    title: str
+    goal_id: uuid.UUID | None = None
+    done: bool = False
+    target_slug: str | None = None
+    target_title: str | None = None
+
+    @model_validator(mode="after")
+    def _check_target(self):
+        if self.kind == LeadActionKind.topic and not self.target_slug:
+            raise ValueError("topic lead actions require target_slug")
+        if self.kind == LeadActionKind.project and not self.target_title:
+            raise ValueError("project lead actions require target_title")
+        return self
+
+
+class LeadActionUpdate(BaseModel):
+    title: str | None = None
+    goal_id: uuid.UUID | None = None
+    done: bool | None = None
+    target_slug: str | None = None
+    target_title: str | None = None
+    position: int | None = None
+
+
+class LeadActionOut(_OrmModel):
+    id: uuid.UUID
+    week_id: uuid.UUID
+    goal_id: uuid.UUID | None
+    kind: LeadActionKind
+    title: str
+    done: bool
+    target_slug: str | None
+    target_title: str | None
+    position: int
+    created_at: datetime
+    updated_at: datetime
+    # derived (freeform → `done`; topic/project → live progress state)
+    is_done: bool = False
+
+
+# Week
+
+class WeekUpdate(BaseModel):
+    objectives: str | None = None
+    what_worked: str | None = None
+    to_improve: str | None = None
+    biggest_lesson: str | None = None
+
+
+class WeekOut(_OrmModel):
+    id: uuid.UUID
+    cycle_id: uuid.UUID
+    week_number: int
+    objectives: str | None
+    what_worked: str | None
+    to_improve: str | None
+    biggest_lesson: str | None
+    created_at: datetime
+    updated_at: datetime
+    # assembled by services.twelve_week
+    lead_actions: list[LeadActionOut] = []
+    completed: int = 0
+    planned: int = 0
+    score: float | None = None
+    on_track: bool = False
+
+
+# Daily entry
+
+class DailyEntryUpdate(BaseModel):
+    why_today_matters: str | None = None
+    win_if: str | None = None
+    obstacles_expected: str | None = None
+    wins: str | None = None
+    what_slowed_me: str | None = None
+    improve_tomorrow: str | None = None
+
+
+class DailyEntryOut(_OrmModel):
+    id: uuid.UUID
+    cycle_id: uuid.UUID
+    entry_date: date
+    why_today_matters: str | None
+    win_if: str | None
+    obstacles_expected: str | None
+    wins: str | None
+    what_slowed_me: str | None
+    improve_tomorrow: str | None
+    created_at: datetime
+    updated_at: datetime
+    # derived from todos flagged with focus_date == entry_date
+    mit_total: int = 0
+    mit_completed: int = 0
+    mit_done: bool = False
+
+
+# Home-page convenience
+
+class CurrentOut(BaseModel):
+    cycle: CycleOut | None = None
+    current_week: WeekOut | None = None
+    current_week_number: int | None = None
+    days_elapsed: int | None = None
+    goals: list[GoalOut] = []
+    today: DailyEntryOut | None = None

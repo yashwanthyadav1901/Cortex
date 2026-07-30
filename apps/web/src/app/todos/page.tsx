@@ -18,7 +18,7 @@ import { PRIORITY_CYCLE, PRIORITY_DOT, type TodoDraft } from "@/lib/todoUi";
 import TodoSheet from "@/components/todos/TodoSheet";
 import SwipeableRow, { type RowReorder } from "@/components/todos/SwipeableRow";
 import { useDragReorder } from "@/components/todos/useDragReorder";
-import type { Todo, TodoLogs, TodoPriority, TodoStatus } from "@/types";
+import type { CurrentCycle, Todo, TodoLogs, TodoPriority, TodoStatus } from "@/types";
 
 type Tab = "todos" | "logs";
 type StatusFilter = "active" | "done" | "all";
@@ -100,7 +100,16 @@ function TodosTab() {
   const [filterStatus, setFilterStatus] = useState<StatusFilter>("active");
   const [filterPriority, setFilterPriority] = useState<TodoPriority | "">("");
   const [filterCategory, setFilterCategory] = useState("");
+  const [filterGoal, setFilterGoal] = useState("");
   const [search, setSearch] = useState("");
+
+  // 12-week goals for linking/filtering todos (empty when no active cycle).
+  const { data: current } = useApiQuery<CurrentCycle>("/twelve-week/current");
+  const goals = useMemo(() => current?.goals ?? [], [current]);
+  const goalById = useMemo(
+    () => Object.fromEntries(goals.map((g) => [g.id, g.title])),
+    [goals]
+  );
   const [showDone, setShowDone] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   // Only the todo the user just checked gets the reward animation.
@@ -117,11 +126,16 @@ function TodosTab() {
   const [newCategory, setNewCategory] = useState("");
   const [showCustomDate, setShowCustomDate] = useState(false);
 
+  const [newGoalId, setNewGoalId] = useState("");
+  const [newIsMit, setNewIsMit] = useState(false);
+
   const [editTitle, setEditTitle] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editPriority, setEditPriority] = useState<TodoPriority>("medium");
   const [editDueDate, setEditDueDate] = useState("");
   const [editCategory, setEditCategory] = useState("");
+  const [editGoalId, setEditGoalId] = useState("");
+  const [editIsMit, setEditIsMit] = useState(false);
 
   // Mobile add/edit bottom sheet. Desktop keeps the inline forms instead.
   const [sheet, setSheet] = useState<
@@ -160,11 +174,12 @@ function TodosTab() {
     (t: Todo) =>
       (!filterPriority || t.priority === filterPriority) &&
       (!filterCategory || t.category === filterCategory) &&
+      (!filterGoal || t.goal_id === filterGoal) &&
       (!search ||
         t.title.toLowerCase().includes(search.toLowerCase()) ||
         (t.description ?? "").toLowerCase().includes(search.toLowerCase()) ||
         (t.category ?? "").toLowerCase().includes(search.toLowerCase())),
-    [filterPriority, filterCategory, search]
+    [filterPriority, filterCategory, filterGoal, search]
   );
 
   const pendingTodos = useMemo(
@@ -220,11 +235,15 @@ function TodosTab() {
         priority: newPriority,
         due_date: newDueDate || null,
         category: newCategory.trim() || null,
+        goal_id: newGoalId || null,
+        focus_date: newIsMit ? localDateStr() : null,
       });
       setNewTitle("");
       setNewDueDate("");
       setNewCategory("");
       setNewPriority("medium");
+      setNewGoalId("");
+      setNewIsMit(false);
       setShowCustomDate(false);
     } catch {}
   }
@@ -309,6 +328,8 @@ function TodosTab() {
     setEditPriority(todo.priority);
     setEditDueDate(todo.due_date ?? "");
     setEditCategory(todo.category ?? "");
+    setEditGoalId(todo.goal_id ?? "");
+    setEditIsMit(todo.focus_date === localDateStr());
   }
 
   async function saveEdit(e: React.FormEvent) {
@@ -321,6 +342,8 @@ function TodosTab() {
         priority: editPriority,
         due_date: editDueDate || null,
         category: editCategory.trim() || null,
+        goal_id: editGoalId || null,
+        focus_date: editIsMit ? localDateStr() : null,
       });
       setEditingId(null);
     } catch {}
@@ -432,6 +455,33 @@ function TodosTab() {
                 placeholder="Category"
                 className="w-28 rounded-lg border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               />
+              {goals.length > 0 && (
+                <>
+                  <select
+                    value={editGoalId}
+                    onChange={(e) => setEditGoalId(e.target.value)}
+                    className="rounded-lg border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                  >
+                    <option value="">No goal</option>
+                    {goals.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setEditIsMit((v) => !v)}
+                    className={`pressable rounded-lg border px-2.5 py-1.5 text-sm font-medium ${
+                      editIsMit
+                        ? "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                        : "border-zinc-300 text-zinc-500 dark:border-zinc-700"
+                    }`}
+                  >
+                    ⭐ MIT
+                  </button>
+                </>
+              )}
               <button
                 type="submit"
                 className="pressable rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700"
@@ -516,6 +566,20 @@ function TodosTab() {
             {todo.title}
           </button>
           <div className="flex items-center gap-2 text-xs text-zinc-400">
+            {todo.focus_date === localDateStr() && (
+              <span
+                title="Today's MIT"
+                className="font-medium text-amber-500"
+                aria-label="Today's most important task"
+              >
+                ⭐
+              </span>
+            )}
+            {todo.goal_id && goalById[todo.goal_id] && (
+              <span className="max-w-[8rem] truncate rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
+                🎯 {goalById[todo.goal_id]}
+              </span>
+            )}
             {todo.category && (
               <span className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-800">
                 {todo.category}
@@ -660,6 +724,20 @@ function TodosTab() {
             ))}
           </select>
         )}
+        {goals.length > 0 && (
+          <select
+            value={filterGoal}
+            onChange={(e) => setFilterGoal(e.target.value)}
+            className="rounded-lg border border-zinc-300 px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            <option value="">All goals</option>
+            {goals.map((g) => (
+              <option key={g.id} value={g.id}>
+                🎯 {g.title}
+              </option>
+            ))}
+          </select>
+        )}
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -713,6 +791,20 @@ function TodosTab() {
                 }`}
               >
                 {c || "All categories"}
+              </button>
+            ))}
+          {goals.length > 0 &&
+            [{ id: "", title: "All goals" }, ...goals].map((g) => (
+              <button
+                key={g.id || "__allgoals"}
+                onClick={() => setFilterGoal(g.id)}
+                className={`pressable shrink-0 rounded-full border px-3 py-2 text-sm font-medium ${
+                  filterGoal === g.id
+                    ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                    : "border-zinc-200 text-zinc-500 dark:border-zinc-700"
+                }`}
+              >
+                {g.id ? `🎯 ${g.title}` : "All goals"}
               </button>
             ))}
         </div>
@@ -852,6 +944,33 @@ function TodosTab() {
               placeholder="Category"
               className="w-24 rounded-full border border-zinc-200 px-2.5 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
             />
+            {goals.length > 0 && (
+              <>
+                <select
+                  value={newGoalId}
+                  onChange={(e) => setNewGoalId(e.target.value)}
+                  className="rounded-full border border-zinc-200 px-2.5 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                >
+                  <option value="">No goal</option>
+                  {goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.title}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setNewIsMit((v) => !v)}
+                  className={`pressable rounded-full border px-2.5 py-1 text-xs font-medium ${
+                    newIsMit
+                      ? "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                      : "border-zinc-200 text-zinc-500 hover:border-amber-400 dark:border-zinc-700"
+                  }`}
+                >
+                  ⭐ MIT
+                </button>
+              </>
+            )}
           </div>
         )}
       </form>
@@ -873,6 +992,7 @@ function TodosTab() {
         <TodoSheet
           mode={sheet.mode}
           initial={sheet.mode === "edit" ? sheet.todo : null}
+          goals={goals}
           onSubmit={submitSheet}
           onClose={() => setSheet(null)}
         />

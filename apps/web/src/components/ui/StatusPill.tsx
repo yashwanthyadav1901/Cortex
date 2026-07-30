@@ -12,6 +12,14 @@ const STYLES: Record<string, string> = {
   medium: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
   hard: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
   high: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
+  // 12 Week Year — week pace + goal/cycle status
+  on_track: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+  at_risk: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+  behind: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
+  missed: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
+  active: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400",
+  completed: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+  abandoned: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
 };
 
 export default function StatusPill({ value }: { value: string }) {

@@ -16,6 +16,7 @@ class Pillar(str, enum.Enum):
     ai_agents = "ai_agents"
     langgraph = "langgraph"
     crewai = "crewai"
+    ai_backend = "ai_backend"
 
 
 class TopicStatus(str, enum.Enum):
@@ -59,6 +60,25 @@ class TodoStatus(str, enum.Enum):
     done = "done"
 
 
+class CycleStatus(str, enum.Enum):
+    active = "active"
+    completed = "completed"
+    abandoned = "abandoned"
+
+
+class GoalStatus(str, enum.Enum):
+    on_track = "on_track"
+    at_risk = "at_risk"
+    done = "done"
+    missed = "missed"
+
+
+class LeadActionKind(str, enum.Enum):
+    freeform = "freeform"
+    topic = "topic"
+    project = "project"
+
+
 from app.models.activity import DailyActivityLog  # noqa: E402
 from app.models.bookmark import Bookmark  # noqa: E402
 from app.models.challenge_day import ChallengeDay  # noqa: E402
@@ -68,6 +88,13 @@ from app.models.project import Project  # noqa: E402
 from app.models.quiz import Quiz  # noqa: E402
 from app.models.todo import Todo  # noqa: E402
 from app.models.topic import Topic  # noqa: E402
+from app.models.twelve_week import (  # noqa: E402
+    Cycle,
+    DailyEntry,
+    Goal,
+    LeadAction,
+    Week,
+)
 from app.models.user_resource import UserResource  # noqa: E402
 from app.models.user_setting import UserSetting  # noqa: E402
 
@@ -81,6 +108,9 @@ __all__ = [
     "ActivityType",
     "TodoPriority",
     "TodoStatus",
+    "CycleStatus",
+    "GoalStatus",
+    "LeadActionKind",
     "Topic",
     "Project",
     "DsaProblem",
@@ -92,4 +122,9 @@ __all__ = [
     "UserResource",
     "UserSetting",
     "Bookmark",
+    "Cycle",
+    "Goal",
+    "Week",
+    "LeadAction",
+    "DailyEntry",
 ]

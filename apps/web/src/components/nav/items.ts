@@ -1,5 +1,6 @@
 export const NAV_ITEMS = [
   { href: "/", label: "Today", icon: "🏠" },
+  { href: "/cycle", label: "12 Weeks", icon: "🎯" },
   { href: "/75hard", label: "75 Hard", icon: "💪" },
   { href: "/roadmap", label: "Roadmap", icon: "🗺️" },
   { href: "/projects", label: "Projects", icon: "🛠️" },
@@ -11,8 +12,8 @@ export const NAV_ITEMS = [
 
 export const BOTTOM_NAV_ITEMS = [
   { href: "/", label: "Today", icon: "🏠" },
+  { href: "/cycle", label: "12 Weeks", icon: "🎯" },
   { href: "/75hard", label: "75 Hard", icon: "💪" },
   { href: "/roadmap", label: "Roadmap", icon: "🗺️" },
   { href: "/todos", label: "Todos", icon: "✅" },
-  { href: "/learnings", label: "Learn", icon: "📝" },
 ] as const;
