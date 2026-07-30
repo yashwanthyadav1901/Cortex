@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Enum, Index, Integer, func, text
+from sqlalchemy import Enum, ForeignKey, Index, Integer, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,6 +12,7 @@ class Todo(Base):
     __tablename__ = "todos"
     __table_args__ = (
         Index("idx_todos_filter", "status", "priority"),
+        Index("idx_todos_focus_date", "focus_date"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -31,6 +32,11 @@ class Todo(Base):
     )
     due_date: Mapped[date | None]
     category: Mapped[str | None]
+    # 12 Week Year links (both nullable → backward compatible)
+    goal_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("goals.id", ondelete="SET NULL")
+    )
+    focus_date: Mapped[date | None]  # "top priority / MIT for this day"
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     completed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
