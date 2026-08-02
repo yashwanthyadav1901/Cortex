@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import require_user
@@ -30,16 +31,24 @@ def _compute_day_number(db: Session, today) -> int:
     return streak + 1
 
 
-def _get_or_create_today(db: Session) -> ChallengeDay:
+def _get_or_create_today(db: Session, *, lock: bool = False) -> ChallengeDay:
     today = local_today()
-    row = db.scalar(
-        select(ChallengeDay).where(ChallengeDay.challenge_date == today)
-    )
+    stmt = select(ChallengeDay).where(ChallengeDay.challenge_date == today)
+    # lock=True (used by the write path) takes a row lock so concurrent
+    # task toggles serialize instead of racing: without it, two overlapping
+    # PATCHes each recompute all_complete from a stale snapshot missing the
+    # other's change, so both persist their task but store all_complete=False.
+    row = db.scalar(stmt.with_for_update() if lock else stmt)
     if not row:
         day_number = _compute_day_number(db, today)
         row = ChallengeDay(challenge_date=today, day_number=day_number)
         db.add(row)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            # A concurrent request created today's row first; use theirs.
+            db.rollback()
+            row = db.scalar(stmt.with_for_update() if lock else stmt)
         db.refresh(row)
     return row
 
@@ -65,7 +74,7 @@ def get_today(db: Session = Depends(get_db)):
 
 @router.patch("/today", response_model=ChallengeDayOut)
 def update_today(body: ChallengeDayUpdate, db: Session = Depends(get_db)):
-    row = _get_or_create_today(db)
+    row = _get_or_create_today(db, lock=True)
     updates = body.model_dump(exclude_unset=True)
     for field, value in updates.items():
         setattr(row, field, value)
