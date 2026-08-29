@@ -10,6 +10,7 @@ export const FEATURES_KEY = "/settings/features";
 export const FEATURE_DEFAULTS: FeatureFlags = {
   twelve_week: false,
   seventy_five_hard: false,
+  gym: false,
 };
 
 export const FEATURE_META = [
@@ -28,6 +29,15 @@ export const FEATURE_META = [
     icon: "💪",
     blurb: "A 75-day streak of seven daily non-negotiables, with levels and milestones.",
     wipes: "Deletes every logged challenge day, so the streak restarts at day 1.",
+  },
+  {
+    key: "gym" as const,
+    label: "Gym",
+    icon: "🏋️",
+    blurb:
+      "Build a routine, log every set against it, and track lift progression, bodyweight and protein.",
+    wipes:
+      "Deletes every routine, logged session and set, plus your bodyweight, protein and skip history.",
   },
 ];
 
@@ -66,6 +76,7 @@ export async function setFeature(key: keyof FeatureFlags, enabled: boolean) {
       clearChallengeConfettiGuards();
       await invalidate("/challenge");
     }
+    if (key === "gym") await invalidate("/gym");
     await invalidate("/todos");
   }
   return next;

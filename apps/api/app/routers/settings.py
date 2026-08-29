@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_user
 from app.db import get_db
-from app.models import ChallengeDay, Cycle, UserSetting
+from app.models import ChallengeDay, CustomExercise, Cycle, Routine, UserSetting, WorkoutDay
 from app.schemas import FeatureFlagsOut, FeatureFlagsUpdate, SettingOut, SettingUpdate
 
 router = APIRouter(
@@ -16,7 +16,11 @@ router = APIRouter(
 # Optional features, off until explicitly enabled. Stored as one JSON blob under
 # this key so the whole set is one round trip.
 FEATURES_KEY = "features"
-FEATURE_DEFAULTS: dict[str, bool] = {"twelve_week": False, "seventy_five_hard": False}
+FEATURE_DEFAULTS: dict[str, bool] = {
+    "twelve_week": False,
+    "seventy_five_hard": False,
+    "gym": False,
+}
 
 
 def _wipe_twelve_week(db: Session) -> None:
@@ -30,7 +34,23 @@ def _wipe_challenge(db: Session) -> None:
     db.execute(delete(ChallengeDay))
 
 
-WIPERS = {"twelve_week": _wipe_twelve_week, "seventy_five_hard": _wipe_challenge}
+def _wipe_gym(db: Session) -> None:
+    """Three roots, because the gym tables form two separate trees plus a
+    standalone catalog. Deleting the workout days cascades sessions, session
+    exercises and every set; deleting the routines cascades their days and
+    prescriptions. Order matters: routines must go second, since a session's
+    routine_day_id is ON DELETE SET NULL and those sessions are already gone.
+    """
+    db.execute(delete(WorkoutDay))
+    db.execute(delete(Routine))
+    db.execute(delete(CustomExercise))
+
+
+WIPERS = {
+    "twelve_week": _wipe_twelve_week,
+    "seventy_five_hard": _wipe_challenge,
+    "gym": _wipe_gym,
+}
 
 
 def _read_features(db: Session) -> dict[str, bool]:

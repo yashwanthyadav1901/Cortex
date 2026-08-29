@@ -79,10 +79,31 @@ class LeadActionKind(str, enum.Enum):
     project = "project"
 
 
+class RoutineStatus(str, enum.Enum):
+    active = "active"
+    archived = "archived"
+
+
+class GymDayStatus(str, enum.Enum):
+    trained = "trained"
+    rest = "rest"
+    skipped = "skipped"
+
+
 from app.models.activity import DailyActivityLog  # noqa: E402
 from app.models.bookmark import Bookmark  # noqa: E402
 from app.models.challenge_day import ChallengeDay  # noqa: E402
 from app.models.dsa_problem import DsaProblem  # noqa: E402
+from app.models.gym import (  # noqa: E402
+    CustomExercise,
+    Routine,
+    RoutineDay,
+    RoutineExercise,
+    SessionExercise,
+    SessionSet,
+    WorkoutDay,
+    WorkoutSession,
+)
 from app.models.microlearning import Microlearning  # noqa: E402
 from app.models.project import Project  # noqa: E402
 from app.models.quiz import Quiz  # noqa: E402
@@ -111,6 +132,8 @@ __all__ = [
     "CycleStatus",
     "GoalStatus",
     "LeadActionKind",
+    "RoutineStatus",
+    "GymDayStatus",
     "Topic",
     "Project",
     "DsaProblem",
@@ -127,4 +150,12 @@ __all__ = [
     "Week",
     "LeadAction",
     "DailyEntry",
+    "Routine",
+    "RoutineDay",
+    "RoutineExercise",
+    "CustomExercise",
+    "WorkoutDay",
+    "WorkoutSession",
+    "SessionExercise",
+    "SessionSet",
 ]

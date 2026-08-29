@@ -9,10 +9,12 @@ from app.models import (
     CycleStatus,
     Difficulty,
     GoalStatus,
+    GymDayStatus,
     LeadActionKind,
     Pillar,
     ProblemStatus,
     ProjectStatus,
+    RoutineStatus,
     TodoPriority,
     TodoStatus,
     TopicStatus,
@@ -293,6 +295,7 @@ class SettingUpdate(BaseModel):
 class FeatureFlagsOut(BaseModel):
     twelve_week: bool
     seventy_five_hard: bool
+    gym: bool
 
 
 class FeatureFlagsUpdate(BaseModel):
@@ -300,6 +303,7 @@ class FeatureFlagsUpdate(BaseModel):
 
     twelve_week: bool | None = None
     seventy_five_hard: bool | None = None
+    gym: bool | None = None
 
 
 # ---- Bookmarks ----
@@ -601,3 +605,333 @@ class CurrentOut(BaseModel):
     days_elapsed: int | None = None
     goals: list[GoalOut] = []
     today: DailyEntryOut | None = None
+
+
+# ---- Gym ----
+
+# Weights are exposed as float, not Decimal: pydantic serialises Decimal to a
+# JSON *string* ("60.00"), which would make every chart on the web side parse
+# before it can plot. Two decimal places of kilograms lose nothing as floats.
+
+
+def _epley_e1rm(weight: float | None, reps: int | None) -> float | None:
+    """Estimated one-rep max, Epley: w x (1 + reps/30).
+
+    None when the set has no usable numbers — an unperformed set must not
+    register as a 0 kg personal record.
+    """
+    if not weight or not reps or reps <= 0:
+        return None
+    return round(weight * (1 + reps / 30), 1)
+
+
+# Exercise catalog (custom entries only — the curated list is web content)
+
+class CustomExerciseCreate(BaseModel):
+    name: str
+    slug: str | None = None  # derived from name server-side when omitted
+    muscle_group: str | None = None
+    equipment: str | None = None
+
+
+class CustomExerciseOut(_OrmModel):
+    id: uuid.UUID
+    slug: str
+    name: str
+    muscle_group: str | None
+    equipment: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+# Routine template
+
+class RoutineExerciseCreate(BaseModel):
+    exercise_slug: str
+    exercise_name: str
+    target_sets: int = 3
+    target_reps_min: int | None = None
+    target_reps_max: int | None = None
+    target_weight_kg: float | None = None
+    rest_seconds: int | None = None
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def _check_rep_range(self):
+        lo, hi = self.target_reps_min, self.target_reps_max
+        if lo is not None and hi is not None and lo > hi:
+            raise ValueError("target_reps_min cannot exceed target_reps_max")
+        return self
+
+
+class RoutineExerciseUpdate(BaseModel):
+    exercise_slug: str | None = None
+    exercise_name: str | None = None
+    target_sets: int | None = None
+    target_reps_min: int | None = None
+    target_reps_max: int | None = None
+    target_weight_kg: float | None = None
+    rest_seconds: int | None = None
+    notes: str | None = None
+    position: int | None = None
+
+
+class RoutineExerciseOut(_OrmModel):
+    id: uuid.UUID
+    routine_day_id: uuid.UUID
+    exercise_slug: str
+    exercise_name: str
+    target_sets: int
+    target_reps_min: int | None
+    target_reps_max: int | None
+    target_weight_kg: float | None
+    rest_seconds: int | None
+    notes: str | None
+    position: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class RoutineDayCreate(BaseModel):
+    name: str
+    notes: str | None = None
+
+
+class RoutineDayUpdate(BaseModel):
+    name: str | None = None
+    notes: str | None = None
+    position: int | None = None
+
+
+class RoutineDayOut(_OrmModel):
+    id: uuid.UUID
+    routine_id: uuid.UUID
+    name: str
+    notes: str | None
+    position: int
+    created_at: datetime
+    updated_at: datetime
+    exercises: list[RoutineExerciseOut] = []
+
+
+class RoutineCreate(BaseModel):
+    name: str
+    notes: str | None = None
+
+
+class RoutineUpdate(BaseModel):
+    name: str | None = None
+    notes: str | None = None
+    status: RoutineStatus | None = None
+
+
+class RoutineOut(_OrmModel):
+    id: uuid.UUID
+    name: str
+    notes: str | None
+    status: RoutineStatus
+    created_at: datetime
+    updated_at: datetime
+    days: list[RoutineDayOut] = []
+
+
+# Logged work
+
+class SessionSetCreate(BaseModel):
+    set_number: int | None = None  # appended after the last one when omitted
+    target_reps: int | None = None
+    reps: int | None = None
+    weight_kg: float | None = None
+    rpe: float | None = None
+    done: bool = False
+    is_warmup: bool = False
+
+
+class SessionSetUpdate(BaseModel):
+    target_reps: int | None = None
+    reps: int | None = None
+    weight_kg: float | None = None
+    rpe: float | None = None
+    done: bool | None = None
+    is_warmup: bool | None = None
+
+
+class SessionSetOut(_OrmModel):
+    id: uuid.UUID
+    session_exercise_id: uuid.UUID
+    set_number: int
+    target_reps: int | None
+    reps: int | None
+    weight_kg: float | None
+    rpe: float | None
+    done: bool
+    is_warmup: bool
+    created_at: datetime
+    updated_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def volume_kg(self) -> float:
+        """Warmups and unperformed sets contribute nothing to tonnage."""
+        if not self.done or self.is_warmup or not self.reps or not self.weight_kg:
+            return 0.0
+        return round(self.reps * self.weight_kg, 2)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def e1rm(self) -> float | None:
+        if not self.done or self.is_warmup:
+            return None
+        return _epley_e1rm(self.weight_kg, self.reps)
+
+
+class SessionExerciseCreate(BaseModel):
+    exercise_slug: str
+    exercise_name: str
+    target_sets: int | None = None
+    target_reps_min: int | None = None
+    target_reps_max: int | None = None
+    notes: str | None = None
+
+
+class SessionExerciseUpdate(BaseModel):
+    notes: str | None = None
+    position: int | None = None
+
+
+class SessionExerciseOut(_OrmModel):
+    id: uuid.UUID
+    session_id: uuid.UUID
+    exercise_slug: str
+    exercise_name: str
+    target_sets: int | None
+    target_reps_min: int | None
+    target_reps_max: int | None
+    notes: str | None
+    position: int
+    created_at: datetime
+    updated_at: datetime
+    sets: list[SessionSetOut] = []
+    # filled by services.gym from the last time this slug was performed, so the
+    # logging screen can prefill instead of making you remember.
+    last_weight_kg: float | None = None
+    last_reps: int | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def working_sets(self) -> int:
+        return sum(1 for s in self.sets if not s.is_warmup)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def completed_sets(self) -> int:
+        return sum(1 for s in self.sets if s.done and not s.is_warmup)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def volume_kg(self) -> float:
+        return round(sum(s.volume_kg for s in self.sets), 2)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def best_e1rm(self) -> float | None:
+        values = [s.e1rm for s in self.sets if s.e1rm is not None]
+        return max(values) if values else None
+
+
+class WorkoutSessionCreate(BaseModel):
+    routine_day_id: uuid.UUID | None = None  # omit for a freestyle session
+    title: str | None = None  # defaults to the routine day's name server-side
+    notes: str | None = None
+
+
+class WorkoutSessionUpdate(BaseModel):
+    title: str | None = None
+    notes: str | None = None
+    finished_at: datetime | None = None
+
+
+class WorkoutSessionOut(_OrmModel):
+    id: uuid.UUID
+    workout_day_id: uuid.UUID
+    routine_day_id: uuid.UUID | None
+    title: str
+    started_at: datetime
+    finished_at: datetime | None
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime
+    exercises: list[SessionExerciseOut] = []
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def in_progress(self) -> bool:
+        return self.finished_at is None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def duration_minutes(self) -> int | None:
+        if self.finished_at is None:
+            return None
+        return max(0, int((self.finished_at - self.started_at).total_seconds() // 60))
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def volume_kg(self) -> float:
+        return round(sum(e.volume_kg for e in self.exercises), 2)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def working_sets(self) -> int:
+        return sum(e.working_sets for e in self.exercises)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def completed_sets(self) -> int:
+        return sum(e.completed_sets for e in self.exercises)
+
+
+class WorkoutDayUpdate(BaseModel):
+    status: GymDayStatus | None = None
+    skip_reason: str | None = None
+    protein_hit: bool | None = None
+    bodyweight_kg: float | None = None
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def _check_skip_reason(self):
+        """Mirrors the ck_workout_days_skip_reason CHECK so a bad pairing comes
+        back as a 422 rather than a 500 from Postgres. The router still has to
+        clear a stored reason when status moves off `skipped` — that case isn't
+        visible here, since the field simply won't be in the patch body."""
+        if self.skip_reason and self.status and self.status != GymDayStatus.skipped:
+            raise ValueError("skip_reason is only valid when status is 'skipped'")
+        return self
+
+
+class WorkoutDayOut(_OrmModel):
+    id: uuid.UUID
+    log_date: date
+    status: GymDayStatus | None
+    skip_reason: str | None
+    protein_hit: bool
+    bodyweight_kg: float | None
+    notes: str | None
+    created_at: datetime
+    updated_at: datetime
+    sessions: list[WorkoutSessionOut] = []
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def volume_kg(self) -> float:
+        return round(sum(s.volume_kg for s in self.sessions), 2)
+
+
+# Home-page / today convenience
+
+class GymTodayOut(BaseModel):
+    log_date: date
+    day: WorkoutDayOut | None = None
+    active_session: WorkoutSessionOut | None = None
+    routine: RoutineOut | None = None  # the active program, if one exists
+    suggested_day: RoutineDayOut | None = None  # next in the rotation

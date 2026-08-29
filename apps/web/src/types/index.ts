@@ -304,9 +304,143 @@ export interface CurrentCycle {
 }
 
 
+// ---- Gym ----
+
+export type RoutineStatus = "active" | "archived";
+/** `null` = the day exists but isn't classified yet (e.g. protein was ticked
+ *  before you'd decided whether you were training). */
+export type GymDayStatus = "trained" | "rest" | "skipped";
+
+export interface CustomExercise {
+  id: string;
+  slug: string;
+  name: string;
+  muscle_group: string | null;
+  equipment: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoutineExercise {
+  id: string;
+  routine_day_id: string;
+  exercise_slug: string;
+  exercise_name: string;
+  target_sets: number;
+  target_reps_min: number | null;
+  target_reps_max: number | null;
+  target_weight_kg: number | null;
+  rest_seconds: number | null;
+  notes: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoutineDay {
+  id: string;
+  routine_id: string;
+  name: string;
+  notes: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+  exercises: RoutineExercise[];
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  notes: string | null;
+  status: RoutineStatus;
+  created_at: string;
+  updated_at: string;
+  days: RoutineDay[];
+}
+
+export interface SessionSet {
+  id: string;
+  session_exercise_id: string;
+  set_number: number;
+  target_reps: number | null;
+  reps: number | null;
+  weight_kg: number | null;
+  rpe: number | null;
+  done: boolean;
+  is_warmup: boolean;
+  created_at: string;
+  updated_at: string;
+  volume_kg: number; // derived: 0 unless done and not a warmup
+  e1rm: number | null; // derived: Epley, null unless actually performed
+}
+
+export interface SessionExercise {
+  id: string;
+  session_id: string;
+  exercise_slug: string;
+  exercise_name: string;
+  target_sets: number | null;
+  target_reps_min: number | null;
+  target_reps_max: number | null;
+  notes: string | null;
+  position: number;
+  created_at: string;
+  updated_at: string;
+  sets: SessionSet[];
+  // Last time this exercise was trained. Only populated on single-session
+  // reads (the logging screen) — history listings leave these null.
+  last_weight_kg: number | null;
+  last_reps: number | null;
+  working_sets: number; // derived, warmups excluded
+  completed_sets: number; // derived, warmups excluded
+  volume_kg: number; // derived
+  best_e1rm: number | null; // derived
+}
+
+export interface WorkoutSession {
+  id: string;
+  workout_day_id: string;
+  routine_day_id: string | null; // null for a freestyle session
+  title: string;
+  started_at: string;
+  finished_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  exercises: SessionExercise[];
+  in_progress: boolean; // derived
+  duration_minutes: number | null; // derived, null while in progress
+  volume_kg: number; // derived
+  working_sets: number; // derived
+  completed_sets: number; // derived
+}
+
+export interface WorkoutDay {
+  id: string;
+  log_date: string; // YYYY-MM-DD
+  status: GymDayStatus | null;
+  skip_reason: string | null;
+  protein_hit: boolean;
+  bodyweight_kg: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  sessions: WorkoutSession[];
+  volume_kg: number; // derived
+}
+
+export interface GymToday {
+  log_date: string;
+  day: WorkoutDay | null;
+  active_session: WorkoutSession | null;
+  routine: Routine | null; // the active program, if one exists
+  suggested_day: RoutineDay | null; // next in the rotation
+}
+
 // ---- Feature flags ----
 
 export interface FeatureFlags {
   twelve_week: boolean;
   seventy_five_hard: boolean;
+  gym: boolean;
 }
