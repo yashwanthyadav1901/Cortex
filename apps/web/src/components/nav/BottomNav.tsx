@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BOTTOM_NAV_ITEMS, NAV_ITEMS } from "./items";
+import { useFeatures } from "@/lib/features";
+import { BOTTOM_NAV_ITEMS, NAV_ITEMS, visibleItems } from "./items";
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const { features } = useFeatures(pathname !== "/login");
   const [showMore, setShowMore] = useState(false);
 
   if (pathname === "/login") return null;
 
-  const moreItems = NAV_ITEMS.filter(
-    (item) => !BOTTOM_NAV_ITEMS.some((b) => b.href === item.href)
+  const bottomItems = visibleItems(BOTTOM_NAV_ITEMS, features);
+  const moreItems = visibleItems(NAV_ITEMS, features).filter(
+    (item) => !bottomItems.some((b) => b.href === item.href)
   );
   const moreActive = moreItems.some((item) =>
     item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
@@ -53,7 +56,7 @@ export default function BottomNav() {
       )}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-zinc-200 bg-white/95 backdrop-blur md:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
         <div className="flex justify-around pb-[env(safe-area-inset-bottom)]">
-          {BOTTOM_NAV_ITEMS.map((item) => {
+          {bottomItems.map((item) => {
             const active =
               item.href === "/"
                 ? pathname === "/"

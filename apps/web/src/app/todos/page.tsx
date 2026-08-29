@@ -12,6 +12,7 @@ import StatusPill from "@/components/ui/StatusPill";
 import CountUp from "@/components/ui/CountUp";
 import { Skeleton, SkeletonList } from "@/components/ui/Skeleton";
 import { del, get, patch, post, put } from "@/lib/api";
+import { useFeatures } from "@/lib/features";
 import { invalidate, useApiQuery } from "@/lib/useApi";
 import { formatDueLabel, formatLocalDate, localDateStr } from "@/lib/dates";
 import { PRIORITY_CYCLE, PRIORITY_DOT, type TodoDraft } from "@/lib/todoUi";
@@ -103,8 +104,12 @@ function TodosTab() {
   const [filterGoal, setFilterGoal] = useState("");
   const [search, setSearch] = useState("");
 
-  // 12-week goals for linking/filtering todos (empty when no active cycle).
-  const { data: current } = useApiQuery<CurrentCycle>("/twelve-week/current");
+  // 12-week goals for linking/filtering todos (empty when the feature is off
+  // or there's no active cycle — every goal picker/filter hides on empty).
+  const { features } = useFeatures();
+  const { data: current } = useApiQuery<CurrentCycle>(
+    features.twelve_week ? "/twelve-week/current" : null
+  );
   const goals = useMemo(() => current?.goals ?? [], [current]);
   const goalById = useMemo(
     () => Object.fromEntries(goals.map((g) => [g.id, g.title])),

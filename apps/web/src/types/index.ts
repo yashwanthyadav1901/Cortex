@@ -303,3 +303,10 @@ export interface CurrentCycle {
   today: DailyEntry | null;
 }
 
+
+// ---- Feature flags ----
+
+export interface FeatureFlags {
+  twelve_week: boolean;
+  seventy_five_hard: boolean;
+}

@@ -1,16 +1,70 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.auth import require_user
 from app.db import get_db
-from app.models import UserSetting
-from app.schemas import SettingOut, SettingUpdate
+from app.models import ChallengeDay, Cycle, UserSetting
+from app.schemas import FeatureFlagsOut, FeatureFlagsUpdate, SettingOut, SettingUpdate
 
 router = APIRouter(
     prefix="/settings",
     tags=["settings"],
     dependencies=[Depends(require_user)],
 )
+
+# Optional features, off until explicitly enabled. Stored as one JSON blob under
+# this key so the whole set is one round trip.
+FEATURES_KEY = "features"
+FEATURE_DEFAULTS: dict[str, bool] = {"twelve_week": False, "seventy_five_hard": False}
+
+
+def _wipe_twelve_week(db: Session) -> None:
+    """Deleting the cycles cascades goals, weeks, lead actions and daily
+    entries (FK ON DELETE CASCADE). Todos survive — their goal_id is
+    ON DELETE SET NULL, so only the goal link is dropped."""
+    db.execute(delete(Cycle))
+
+
+def _wipe_challenge(db: Session) -> None:
+    db.execute(delete(ChallengeDay))
+
+
+WIPERS = {"twelve_week": _wipe_twelve_week, "seventy_five_hard": _wipe_challenge}
+
+
+def _read_features(db: Session) -> dict[str, bool]:
+    setting = db.get(UserSetting, FEATURES_KEY)
+    stored = setting.value if setting and isinstance(setting.value, dict) else {}
+    return {k: bool(stored.get(k, default)) for k, default in FEATURE_DEFAULTS.items()}
+
+
+# Declared before /{key} so the literal path wins the match.
+@router.get("/features", response_model=FeatureFlagsOut)
+def get_features(db: Session = Depends(get_db)):
+    return _read_features(db)
+
+
+@router.put("/features", response_model=FeatureFlagsOut)
+def update_features(body: FeatureFlagsUpdate, db: Session = Depends(get_db)):
+    """Turning a feature ON wipes its data, so every enable starts from scratch.
+    The wipe and the flag write share one transaction — a failed delete leaves
+    the feature off rather than enabled over stale data."""
+    current = _read_features(db)
+    incoming = body.model_dump(exclude_unset=True)
+    updated = {**current, **{k: bool(v) for k, v in incoming.items() if v is not None}}
+
+    for key, wipe in WIPERS.items():
+        if updated[key] and not current[key]:
+            wipe(db)
+
+    setting = db.get(UserSetting, FEATURES_KEY)
+    if setting is None:
+        db.add(UserSetting(key=FEATURES_KEY, value=updated))
+    else:
+        setting.value = updated
+    db.commit()
+    return updated
 
 
 @router.get("/{key}", response_model=SettingOut)

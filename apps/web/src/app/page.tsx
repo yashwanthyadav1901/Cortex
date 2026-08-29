@@ -9,6 +9,7 @@ import PageSkeleton from "@/components/ui/PageSkeleton";
 import CyclePaceAnchor from "@/components/cycle/CyclePaceAnchor";
 import DailyJournalSlot from "@/components/cycle/DailyJournalSlot";
 import TodayPlan from "@/components/cycle/TodayPlan";
+import { useFeatures } from "@/lib/features";
 import { useApiQuery } from "@/lib/useApi";
 import type { CurrentCycle, Streak, TopicProgress } from "@/types";
 
@@ -24,7 +25,12 @@ export default function Dashboard() {
     error: progressError,
     isLoading: progressLoading,
   } = useApiQuery<Record<string, TopicProgress>>("/progress");
-  const { data: current } = useApiQuery<CurrentCycle>("/twelve-week/current");
+  // Both are optional features (see /settings). When off, nothing is fetched
+  // and none of their surfaces render.
+  const { features } = useFeatures();
+  const { data: current } = useApiQuery<CurrentCycle>(
+    features.twelve_week ? "/twelve-week/current" : null
+  );
 
   const progress = progressData ?? {};
   const loading = streakLoading || progressLoading;
@@ -66,15 +72,19 @@ export default function Dashboard() {
         )}
       </header>
 
-      <CyclePaceAnchor current={current} />
+      {features.twelve_week && <CyclePaceAnchor current={current} />}
 
       <DeepThought />
 
-      <DailyJournalSlot hasCycle={Boolean(current?.cycle)} />
+      {features.twelve_week && (
+        <DailyJournalSlot hasCycle={Boolean(current?.cycle)} />
+      )}
 
+      {/* Not gated: it also carries due todos and focus topics. With 12 Week
+          Year off, `current` is undefined and the lead actions simply drop. */}
       <TodayPlan current={current} progress={progress} />
 
-      <ChallengeCard />
+      {features.seventy_five_hard && <ChallengeCard />}
 
       <SavedList />
 

@@ -290,6 +290,18 @@ class SettingUpdate(BaseModel):
     value: dict | int | str | list | bool | None
 
 
+class FeatureFlagsOut(BaseModel):
+    twelve_week: bool
+    seventy_five_hard: bool
+
+
+class FeatureFlagsUpdate(BaseModel):
+    """Partial — only the flags present are changed."""
+
+    twelve_week: bool | None = None
+    seventy_five_hard: bool | None = None
+
+
 # ---- Bookmarks ----
 
 class WeekComparison(BaseModel):

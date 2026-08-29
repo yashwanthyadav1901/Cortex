@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { NAV_ITEMS } from "./items";
+import { useFeatures } from "@/lib/features";
+import { NAV_ITEMS, visibleItems } from "./items";
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const { features } = useFeatures(pathname !== "/login");
   if (pathname === "/login") return null;
+
+  const items = visibleItems(NAV_ITEMS, features);
 
   return (
     <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-zinc-200 p-4 md:flex dark:border-zinc-800">
@@ -15,7 +19,7 @@ export default function Sidebar() {
         🧠 Cortex
       </Link>
       <nav className="flex flex-col gap-1">
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const active =
             item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           return (
