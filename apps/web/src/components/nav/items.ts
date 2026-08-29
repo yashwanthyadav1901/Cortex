@@ -26,6 +26,7 @@ export const BOTTOM_NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Today", icon: "🏠" },
   { href: "/cycle", label: "12 Weeks", icon: "🎯", feature: "twelve_week" },
   { href: "/75hard", label: "75 Hard", icon: "💪", feature: "seventy_five_hard" },
+  { href: "/gym", label: "Gym", icon: "🏋️", feature: "gym" },
   { href: "/roadmap", label: "Roadmap", icon: "🗺️" },
   { href: "/todos", label: "Todos", icon: "✅" },
 ];
